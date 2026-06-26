@@ -7,16 +7,16 @@ type NumberCard = {
 
 const number: NumberCard[] = [
   {
-    value: '+20%',
-    description: 'Cải thiện tuần thủ mục tiêu ăn uống & vận động',
+    value: '+98%',
+    description: 'Độ chính xác trong nhận diện tổn thương trên phim X-quang',
   },
   {
-    value: '3',
-    description: 'Cảnh báo nguy cơ từ thấp → cao, dễ hiểu',
+    value: '15+',
+    description: 'Tự động phân tích các góc đo sọ nghiêng (Cephalometric) theo tiêu chuẩn quốc tế.',
   },
   {
     value: '24/7',
-    description: 'Hỗ trợ & theo dõi qua web và di động',
+    description: 'Trợ lý AI tư vấn bệnh lý và quy trình nha khoa mọi lúc, mọi nơi.',
   },
 ];
 

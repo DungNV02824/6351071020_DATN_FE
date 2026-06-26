@@ -70,10 +70,10 @@ const HeaderVertical = ({
           >
             {isExpanded ? (
               <Image
-                src='/Healthcare_logo.svg'
+                src='/VDentalAI_logo.svg'
                 alt='logo'
-                width={100}
-                height={100}
+                width={200}
+                height={50}
                 onClick={handleComeHome}
                 className='cursor-pointer'
               />
@@ -125,7 +125,7 @@ const HeaderVertical = ({
           <div
             className={`flex w-full flex-row items-center gap-2 ${isExpanded ? 'justify-start' : 'justify-center'}`}
           >
-            <div className='flex h-10 w-10 items-center justify-center overflow-hidden rounded-full'>
+            {/* <div className='flex h-10 w-10 items-center justify-center overflow-hidden rounded-full'>
               <Image
                 src={user?.profilePicture || '/avatar.png'}
                 alt='avatar'
@@ -133,7 +133,7 @@ const HeaderVertical = ({
                 height={42}
                 className='h-full w-full object-cover'
               />
-            </div>
+            </div> */}
             {isExpanded && (
               <div
                 className={`flex flex-col items-start transition-all duration-500 ${isExpanded ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-2.5 opacity-0'}`}

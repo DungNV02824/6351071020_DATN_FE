@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { PasswordStrength } from '@/components/ui/password-strength';
-import { authService } from '@/services/auth';
 import { logger } from '@/lib/logger';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertTriangle, ArrowLeft, CheckCircle, Lock } from 'lucide-react';
@@ -58,23 +57,18 @@ function ResetPasswordContent() {
     },
   });
 
-  // Check if token exists on mount
   useEffect(() => {
     if (!token) {
       setTokenValid(false);
       return;
     }
-
-    // For now, assume token is valid if it exists
-    // Token validation will happen when user submits the form
     setTokenValid(true);
   }, [token]);
 
+  // HÀM XỬ LÝ GỌI API ĐẶT LẠI MẬT KHẨU TRỰC TIẾP
   async function onSubmit(data: ResetPasswordFormValues) {
     if (!token) {
-      const errorMessage = 'Không có mã đặt lại mật khẩu';
-      setError(errorMessage);
-      logger.authError('Reset password attempt without token');
+      setError('Không tìm thấy mã xác thực (token).');
       return;
     }
 
@@ -82,36 +76,43 @@ function ResetPasswordContent() {
     setError(null);
 
     try {
-      logger.debug('Bắt đầu đặt lại mật khẩu');
+      const response = await fetch('http://127.0.0.1:8000/auth/reset-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          token: token,
+          new_password: data.password, // Tên trường khớp với ảnh Swagger
+        }),
+      });
 
-      await authService.resetPassword({ token, new_password: data.password });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.detail || 'Đặt lại mật khẩu thất bại. Mã xác thực có thể đã hết hạn.');
+      }
+
+      // Thành công
       setIsSuccess(true);
-
       logger.authSuccess('Đặt lại mật khẩu thành công');
-    } catch (err) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : 'Đặt lại mật khẩu thất bại. Vui lòng thử lại.';
 
-      setError(errorMessage);
-
-      logger.authError(
-        'Đặt lại mật khẩu thất bại',
-        err instanceof Error ? err : new Error(errorMessage)
-      );
+    } catch (err: any) {
+      setError(err.message || 'Đã có lỗi xảy ra, vui lòng thử lại.');
+      logger.error('Reset password API error:', err);
     } finally {
       setIsLoading(false);
     }
   }
 
-  // Clear error when form values change
+  // Xóa lỗi khi người dùng nhập lại
   const passwordValue = form.watch('password');
   if (error && passwordValue) {
     setError(null);
   }
 
-  // Loading state while validating token
+  // Giao diện Đang kiểm tra token
   if (tokenValid === null) {
     return (
       <div className='flex min-h-screen items-center justify-center bg-white'>
@@ -123,33 +124,22 @@ function ResetPasswordContent() {
     );
   }
 
-  // Invalid token state
+  // Giao diện Token không hợp lệ
   if (tokenValid === false) {
     return (
       <div className='flex min-h-screen bg-white'>
         <div className='flex w-full flex-col lg:w-[661px]'>
-          {/* Header */}
           <div className='flex items-start justify-between px-12 pt-12'>
             <Logo />
             <div className='flex items-center gap-3'>
-              <span className='text-xs text-[#657282] italic'>
-                Nhớ mật khẩu?
-              </span>
+              <span className='text-xs text-[#657282] italic'>Nhớ mật khẩu?</span>
               <Link href='/auth/login'>
-                <Button
-                  variant='outline'
-                  size='default'
-                  className='h-9 rounded-full px-6'
-                >
-                  <span className='mt-[3px] text-xs font-medium text-gray-600 italic'>
-                    ĐĂNG NHẬP
-                  </span>
+                <Button variant='outline' size='default' className='h-9 rounded-full px-6'>
+                  <span className='mt-[3px] text-xs font-medium text-gray-600 italic'>ĐĂNG NHẬP</span>
                 </Button>
               </Link>
             </div>
           </div>
-
-          {/* Error Content */}
           <div className='flex flex-1 items-center justify-center px-12'>
             <div className='w-full max-w-[26rem] space-y-8'>
               <div className='text-center'>
@@ -158,18 +148,15 @@ function ResetPasswordContent() {
                   Liên kết đặt lại không hợp lệ
                 </h1>
                 <p className='text-base leading-6 font-normal tracking-tight text-[#6a7282]'>
-                  Liên kết này không hợp lệ hoặc đã hết hạn. Liên kết đặt lại có
-                  hiệu lực trong 1 giờ.
+                  Liên kết này không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu một liên kết mới.
                 </p>
               </div>
-
               <div className='flex flex-col space-y-3'>
                 <Link href='/auth/forgot-password'>
                   <Button variant='gradient' size='lg' className='w-full'>
                     <span className='font-semibold'>Yêu cầu liên kết mới</span>
                   </Button>
                 </Link>
-
                 <Link href='/auth/login'>
                   <Button variant='outline' size='lg' className='w-full'>
                     <ArrowLeft className='mr-2 h-4 w-4' />
@@ -180,49 +167,31 @@ function ResetPasswordContent() {
             </div>
           </div>
         </div>
-
-        {/* Right Side - Image */}
         <div className='relative hidden flex-1 bg-gradient-to-br from-[#e6f9f0] to-[#d1f5e3] lg:block'>
           <div className='flex h-full items-center justify-center p-12'>
-            <Image
-              src='/images/medical-physician-doctor-man.png'
-              alt='Medical Professional'
-              fill
-              className='object-cover'
-            />
+            <Image src='/images/medical-physician-doctor-man.png' alt='Medical Professional' fill className='object-cover' priority />
           </div>
         </div>
       </div>
     );
   }
 
-  // Success state
+  // Giao diện Thành công
   if (isSuccess) {
     return (
       <div className='flex min-h-screen bg-white'>
         <div className='flex w-full flex-col lg:w-[661px]'>
-          {/* Header */}
           <div className='flex items-start justify-between px-12 pt-12'>
             <Logo />
             <div className='flex items-center gap-3'>
-              <span className='text-xs text-[#657282] italic'>
-                Nhớ mật khẩu?
-              </span>
+              <span className='text-xs text-[#657282] italic'>Nhớ mật khẩu?</span>
               <Link href='/auth/login'>
-                <Button
-                  variant='outline'
-                  size='default'
-                  className='h-9 rounded-full px-6'
-                >
-                  <span className='mt-[3px] text-xs font-medium text-gray-600 italic'>
-                    ĐĂNG NHẬP
-                  </span>
+                <Button variant='outline' size='default' className='h-9 rounded-full px-6'>
+                  <span className='mt-[3px] text-xs font-medium text-gray-600 italic'>ĐĂNG NHẬP</span>
                 </Button>
               </Link>
             </div>
           </div>
-
-          {/* Success Content */}
           <div className='flex flex-1 items-center justify-center px-12'>
             <div className='w-full max-w-[26rem] space-y-8'>
               <div className='text-center'>
@@ -231,10 +200,9 @@ function ResetPasswordContent() {
                   Mật khẩu đã được cập nhật!
                 </h1>
                 <p className='text-base leading-6 font-normal tracking-tight text-[#6a7282]'>
-                  Bây giờ bạn có thể đăng nhập với mật khẩu mới.
+                  Bây giờ bạn có thể đăng nhập bằng mật khẩu mới của mình.
                 </p>
               </div>
-
               <Link href='/auth/login'>
                 <Button variant='gradient' size='lg' className='w-full'>
                   <span className='font-semibold'>Tiếp tục đăng nhập</span>
@@ -243,50 +211,33 @@ function ResetPasswordContent() {
             </div>
           </div>
         </div>
-
-        {/* Right Side - Image */}
         <div className='relative hidden flex-1 bg-gradient-to-br from-[#e6f9f0] to-[#d1f5e3] lg:block'>
           <div className='flex h-full items-center justify-center p-12'>
-            <Image
-              src='/images/medical-physician-doctor-man.png'
-              alt='Medical Professional'
-              fill
-              className='object-cover'
-            />
+            <Image src='/images/medical-physician-doctor-man.png' alt='Medical Professional' fill className='object-cover' priority />
           </div>
         </div>
       </div>
     );
   }
 
-  // Reset password form
+  // Giao diện Form Đặt mật khẩu mới
   return (
     <div className='flex min-h-screen bg-white'>
-      {/* Left Side - Form */}
       <div className='flex w-full flex-col lg:w-[661px]'>
-        {/* Header */}
         <div className='flex items-start justify-between px-12 pt-12'>
           <Logo />
           <div className='flex items-center gap-3'>
             <span className='text-xs text-[#657282] italic'>Nhớ mật khẩu?</span>
             <Link href='/auth/login'>
-              <Button
-                variant='outline'
-                size='default'
-                className='h-9 rounded-full px-6'
-              >
-                <span className='mt-[3px] text-xs font-medium text-gray-600 italic'>
-                  ĐĂNG NHẬP
-                </span>
+              <Button variant='outline' size='default' className='h-9 rounded-full px-6'>
+                <span className='mt-[3px] text-xs font-medium text-gray-600 italic'>ĐĂNG NHẬP</span>
               </Button>
             </Link>
           </div>
         </div>
 
-        {/* Form Content */}
         <div className='flex flex-1 items-center justify-center px-12'>
           <div className='w-full max-w-[26rem] space-y-8'>
-            {/* Title and Description */}
             <div className='space-y-2'>
               <h1 className='text-2xl leading-9 font-medium tracking-[0.07px] text-[#101828]'>
                 Đặt mật khẩu mới
@@ -302,13 +253,8 @@ function ResetPasswordContent() {
               </div>
             )}
 
-            {/* Form */}
             <Form {...form}>
-              <form
-                onSubmit={form.handleSubmit(onSubmit)}
-                className='space-y-1'
-              >
-                {/* New Password */}
+              <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-1'>
                 <FormField
                   control={form.control}
                   name='password'
@@ -316,26 +262,19 @@ function ResetPasswordContent() {
                     <FormItem>
                       <FormLabel>Mật khẩu mới</FormLabel>
                       <FormControl>
-                        <Input
-                          type='password'
-                          placeholder='Nhập mật khẩu mới của bạn'
-                          disabled={isLoading}
-                          {...field}
-                        />
+                        <Input type='password' placeholder='Mật khẩu mới' disabled={isLoading} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
 
-                {/* Password Strength Indicator */}
                 {form.watch('password') && (
                   <div className='py-2'>
                     <PasswordStrength password={form.watch('password')} />
                   </div>
                 )}
 
-                {/* Confirm Password */}
                 <FormField
                   control={form.control}
                   name='confirmPassword'
@@ -343,33 +282,19 @@ function ResetPasswordContent() {
                     <FormItem>
                       <FormLabel>Xác nhận mật khẩu mới</FormLabel>
                       <FormControl>
-                        <Input
-                          type='password'
-                          placeholder='Xác nhận mật khẩu mới của bạn'
-                          disabled={isLoading}
-                          {...field}
-                        />
+                        <Input type='password' placeholder='Xác nhận mật khẩu' disabled={isLoading} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
 
-                {/* Submit Button */}
                 <div className='pt-3'>
-                  <Button
-                    type='submit'
-                    variant='gradient'
-                    size='lg'
-                    className='w-full'
-                    disabled={isLoading || form.formState.isSubmitting}
-                  >
-                    {isLoading || form.formState.isSubmitting ? (
+                  <Button type='submit' variant='gradient' size='lg' className='w-full' disabled={isLoading}>
+                    {isLoading ? (
                       <>
                         <div className='mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent' />
-                        <span className='font-semibold'>
-                          Đang cập nhật mật khẩu...
-                        </span>
+                        <span className='font-semibold'>Đang cập nhật...</span>
                       </>
                     ) : (
                       <>
@@ -385,15 +310,9 @@ function ResetPasswordContent() {
         </div>
       </div>
 
-      {/* Right Side - Image */}
       <div className='relative hidden flex-1 bg-gradient-to-br from-[#e6f9f0] to-[#d1f5e3] lg:block'>
         <div className='flex h-full items-center justify-center p-12'>
-          <Image
-            src='/images/medical-physician-doctor-man.png'
-            alt='Medical Professional'
-            fill
-            className='object-cover'
-          />
+          <Image src='/images/medical-physician-doctor-man.png' alt='Medical Professional' fill className='object-cover' priority />
         </div>
       </div>
     </div>
@@ -402,16 +321,14 @@ function ResetPasswordContent() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense
-      fallback={
-        <div className='flex min-h-screen items-center justify-center bg-white'>
-          <div className='text-center'>
-            <div className='mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-[#00bba7]'></div>
-            <p className='text-[#6a7282]'>Đang tải...</p>
-          </div>
+    <Suspense fallback={
+      <div className='flex min-h-screen items-center justify-center bg-white'>
+        <div className='text-center'>
+          <div className='mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-[#00bba7]'></div>
+          <p className='text-[#6a7282]'>Đang tải...</p>
         </div>
-      }
-    >
+      </div>
+    }>
       <ResetPasswordContent />
     </Suspense>
   );

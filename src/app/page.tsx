@@ -48,11 +48,10 @@ export default function LandingPage() {
         <div className='col-span-14 h-[55vh] rounded-2xl bg-linear-to-l from-emerald-400 via-cyan-300 to-emerald-500 opacity-80'>
           <div className='flex h-full w-[60%] flex-col items-start justify-center gap-2 pl-16'>
             <h1 className='text-5xl leading-tight font-semibold text-white'>
-              Kiểm Soát Cân Nặng <br /> Ăn Lành Mạnh
+              Nha Khoa Số  <br /> Trí Tuệ Nhân Tạo Chuyên Sâu
             </h1>
             <p className='mb-2 w-[57%] text-base font-medium text-white'>
-              Trò chuyện trực tiếp với trợ lý sức khỏe, nhận gợi ý chế độ ăn cá
-              nhân hoá và dự đoán nguy cơ thừa cân, béo phì
+               Ứng dụng AI đột phá trong phân tích phim X-quang và sọ nghiêng, hỗ trợ lập kế hoạch điều trị và mô phỏng kết quả chỉnh nha chính xác.
             </p>
             <Button
               onClick={handleChat}
@@ -61,7 +60,7 @@ export default function LandingPage() {
               className='h-auto gap-2 bg-white px-6 py-2 font-semibold text-black'
             >
               <Star />
-              Dự đoán sức khỏe ngay
+              Chẩn đoán hình ảnh ngay
             </Button>
           </div>
         </div>

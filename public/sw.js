@@ -38,7 +38,7 @@ define(['./workbox-1bb06f5e'], function (e) {
         { url: '/Avatar1.png', revision: '7513eda3ab8cedfb89b43801919e72dc' },
         { url: '/Avatar2.png', revision: '2143e0ed816a27e8d0cccc7afaab2542' },
         {
-          url: '/Healthcare_logo.svg',
+          url: '/VDentalAI_logo.svg',
           revision: 'e4ce46e8894a7a9e874ee63b25337714',
         },
         {

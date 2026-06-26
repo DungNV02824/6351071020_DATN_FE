@@ -1,775 +1,483 @@
+
+// 'use client';
+
+// import React, { useState, useRef, Suspense } from 'react';
+// import { useRouter } from 'next/navigation';
+// import Header from '@/components/layout/Header';
+// import Footer from '@/components/layout/Footer';
+// import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+// import { Button } from '@/components/ui/button';
+// import { LoadingOverlay } from '@/components/shared/LoadingOverlay';
+// import { toast } from 'sonner';
+// import { useForm } from 'react-hook-form';
+// import { zodResolver } from '@hookform/resolvers/zod';
+// import { dentalUploadSchema, DentalUploadData } from './validation';
+// import { Upload, CheckCircle2, Image as ImageIcon, Sparkles } from 'lucide-react';
+// import DiagnosisDashboard from './DiagnosisDashboard';
+
+// const UploadPage = () => {
+//   const [showDashboard, setShowDashboard] = useState(false);
+//   const [isProcessing, setIsProcessing] = useState(false);
+//   const bulkInputRef = useRef<HTMLInputElement>(null);
+
+//   const form = useForm<DentalUploadData>({
+//     resolver: zodResolver(dentalUploadSchema),
+//     mode: 'onChange', // Thêm để nút "Chẩn đoán" cập nhật trạng thái nhanh hơn
+//     defaultValues: {
+//       'lateral-skull': null,
+//       'panorama': null,
+//     }
+//   });
+
+//   const files = form.watch();
+
+//   const onFileChange = (id: string, file: File | null) => {
+//     if (file) {
+//       const preview = URL.createObjectURL(file);
+//       form.setValue(id as any, { file, preview }, { shouldValidate: true });
+//     } else {
+//       form.setValue(id as any, null);
+//     }
+//   };
+
+//   const onSubmit = async (data: DentalUploadData) => {
+//     // Chuyển sang Dashboard, việc gọi API sẽ thực hiện ở useEffect của Dashboard
+//     setShowDashboard(true);
+//   };
+
+//   if (showDashboard) {
+//     return <DiagnosisDashboard onBack={() => setShowDashboard(false)} uploadedImages={files} />;
+//   }
+//   return (
+//     <>
+//       <Header className="sticky top-0 z-50 w-full" />
+//       <div className="min-h-screen bg-[#F8FAFC] pt-24 pb-20">
+//         <div className="mx-auto max-w-6xl px-4">
+//           <div className="mb-12 text-center">
+//             <h2 className="text-4xl font-bold text-slate-900 tracking-tight mb-4">
+//               Phân Tích Hình Ảnh Nha Khoa AI
+//             </h2>
+//             <p className="text-slate-500 max-w-2xl mx-auto">
+//               Tải lên các phim X-quang và ảnh lâm sàng để hệ thống AI tiến hành chẩn đoán tự động, đo chỉ số Cephalometric và lập kế hoạch điều trị.
+//             </p>
+//           </div>
+
+//           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+//             {/* Section 1: Radiographic */}
+//             <Card className="border-none shadow-sm bg-white overflow-hidden">
+//               <CardHeader className="bg-slate-50/50 border-b border-slate-100">
+//                 <div className="flex items-center justify-between">
+//                   <CardTitle className="text-lg font-semibold flex items-center gap-2">
+//                     <span className="w-1 h-6 bg-teal-500 rounded-full" />
+//                     Phim X-Quang (Bắt buộc)
+//                   </CardTitle>
+//                   <Button 
+//                     type="button" 
+//                     variant="outline" 
+//                     size="sm" 
+//                     onClick={() => bulkInputRef.current?.click()}
+//                     className="gap-2"
+//                   >
+//                     <Upload size={14} /> Tải tất cả
+//                   </Button>
+//                 </div>
+//               </CardHeader>
+//               <CardContent className="p-8">
+//                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 justify-items-center">
+//                   <ImageUploadSlot 
+//                     label="Phim Sọ Nghiêng (Cephalometric)" 
+//                     value={files['lateral-skull']} 
+//                     onChange={(f) => onFileChange('lateral-skull', f)}
+//                   />
+//                   <ImageUploadSlot 
+//                     label="Phim Toàn Cảnh (Panorama)" 
+//                     value={files['panorama']} 
+//                     onChange={(f) => onFileChange('panorama', f)}
+//                   />
+//                 </div>
+//               </CardContent>
+//             </Card>
+
+//             {/* Section 2: Clinical */}
+//             <Card className="border-none shadow-sm bg-white overflow-hidden">
+//               <CardHeader className="bg-slate-50/50 border-b border-slate-100">
+//                 <CardTitle className="text-lg font-semibold flex items-center gap-2">
+//                   <span className="w-1 h-6 bg-blue-500 rounded-full" />
+//                   Ảnh Lâm Sàng (Tùy chọn)
+//                 </CardTitle>
+//               </CardHeader>
+//               <CardContent className="p-8">
+//                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 justify-items-center">
+//                   <ImageUploadSlot 
+//                     label="Mặt nhai hàm trên" 
+//                     value={files['upper-jaw']} 
+//                     onChange={(f) => onFileChange('upper-jaw', f)}
+//                   />
+//                   <ImageUploadSlot 
+//                     label="Mặt nhai hàm dưới" 
+//                     value={files['lower-jaw']} 
+//                     onChange={(f) => onFileChange('lower-jaw', f)}
+//                   />
+//                 </div>
+//               </CardContent>
+//             </Card>
+
+//             <div className="flex justify-center pt-6">
+//               <Button 
+//                 type="submit" 
+//                 size="lg"
+//                 disabled={!form.formState.isValid || isProcessing}
+//                 className="px-12 py-6 text-lg rounded-full bg-teal-600 hover:bg-teal-700 shadow-xl shadow-teal-100 transition-all gap-3"
+//               >
+//                 {isProcessing ? 'Đang xử lý...' : <><Sparkles size={20} /> Bắt đầu chẩn đoán ngay</>}
+//               </Button>
+//             </div>
+            
+//             <input 
+//               type="file" 
+//               multiple 
+//               className="hidden" 
+//               ref={bulkInputRef} 
+//               onChange={(e) => {
+//                 const f = e.target.files?.[0];
+//                 if(f) onFileChange('panorama', f);
+//               }}
+//             />
+//           </form>
+//         </div>
+//       </div>
+//       <Footer />
+//       <LoadingOverlay isVisible={isProcessing} />
+//     </>
+//   );
+// };
+
+// // Component con cho Slot Upload
+// const ImageUploadSlot = ({ label, value, onChange }: { label: string, value: any, onChange: (f: File | null) => void }) => {
+//   const inputRef = useRef<HTMLInputElement>(null);
+
+//   return (
+//     <div className="group w-full max-w-[280px]">
+//       <p className="text-sm font-medium text-slate-600 mb-3 text-center">{label}</p>
+//       <div 
+//         onClick={() => inputRef.current?.click()}
+//         className={`relative aspect-[4/3] rounded-2xl border-2 border-dashed transition-all cursor-pointer flex flex-col items-center justify-center overflow-hidden
+//           ${value 
+//             ? 'border-teal-500 bg-teal-50/30' 
+//             : 'border-slate-200 bg-slate-50 hover:border-teal-400 hover:bg-white'}`}
+//       >
+//         {value ? (
+//           <>
+//             <img src={value.preview} className="w-full h-full object-cover" alt="Preview" />
+//             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+//               <Button variant="secondary" size="sm" className="rounded-full">Thay đổi</Button>
+//             </div>
+//             <div className="absolute top-2 right-2 bg-teal-500 text-white rounded-full p-1">
+//               <CheckCircle2 size={16} />
+//             </div>
+//           </>
+//         ) : (
+//           <>
+//             <div className="p-4 rounded-full bg-white shadow-sm mb-3 text-slate-400 group-hover:text-teal-500 group-hover:scale-110 transition-all">
+//               <Upload size={24} />
+//             </div>
+//             <span className="text-xs font-medium text-slate-400">Click để tải ảnh</span>
+//           </>
+//         )}
+//       </div>
+//       <input 
+//         type="file" 
+//         className="hidden" 
+//         ref={inputRef} 
+//         onChange={(e) => onChange(e.target.files?.[0] || null)} 
+//       />
+//     </div>
+//   );
+// };
+
+// export default function Page() {
+//   return (
+//     <Suspense fallback={<div>Loading...</div>}>
+//       <UploadPage />
+//     </Suspense>
+//   );
+// }
 'use client';
 
-import Footer from '@/components/layout/Footer';
-import Header from '@/components/layout/Header';
-import { LoadingOverlay } from '@/components/shared/LoadingOverlay';
-import { ProtectedRoute } from '@/components/shared/ProtectedRoute';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { useAuth } from '@/contexts/auth';
-import { submitPrediction } from '@/services/prediction';
-import { zodResolver } from '@hookform/resolvers/zod';
-import dayjs from 'dayjs';
+import React, { useState, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
-import { useForm, UseFormReturn } from 'react-hook-form';
+import Header from '@/components/layout/Header';
+import Footer from '@/components/layout/Footer';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { LoadingOverlay } from '@/components/shared/LoadingOverlay';
 import { toast } from 'sonner';
-import {
-  alcoholOptions,
-  genderOptions,
-  physicalActivityOptions,
-  PredictFormData,
-  screenTimeOptions,
-  snackOptions,
-  transportationOptions,
-  vegetableOptions,
-  waterIntakeOptions,
-  yesNoOptions,
-} from './formHelper';
-import { predictFormSchema } from './validation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { dentalUploadSchema, DentalUploadData } from './validation';
+import { Upload, CheckCircle2, Image as ImageIcon, Sparkles } from 'lucide-react';
+import DiagnosisDashboard from './DiagnosisDashboard';
 
-const PredictPage = () => {
-  const router = useRouter();
-  const { user } = useAuth();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+const UploadPage = () => {
+  const [showDashboard, setShowDashboard] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const bulkInputRef = useRef<HTMLInputElement>(null);
 
-  const validateAllFields = async (form: UseFormReturn<PredictFormData>) => {
-    await form.trigger();
-    return Object.keys(form.formState.errors).length > 0;
-  };
-
-  const form = useForm<PredictFormData>({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver: zodResolver(predictFormSchema) as any,
+  const form = useForm<DentalUploadData>({
+    resolver: zodResolver(dentalUploadSchema),
     mode: 'onChange',
+    defaultValues: {
+      'lateral-skull': null,
+      'panorama': null,
+      'upper-jaw': null, // Thêm giá trị mặc định cho an toàn
+      'lower-jaw': null,
+    }
   });
 
-  useEffect(() => {
-    if (user) {
-      form.setValue('name', `${user.firstName} ${user.lastName}`);
-      form.setValue('gender', user.gender === 'male' ? 1 : 0);
-      form.setValue(
-        'age',
-        dayjs(dayjs().format('YYYY-MM-DD')).diff(
-          dayjs(user.dateOfBirth),
-          'year'
-        )
-      );
-    }
-  }, [user, form]);
+  const files = form.watch();
 
-  /**
-   * Handle form submission
-   */
-  const onSubmit = async (data: PredictFormData) => {
-    try {
-      const isInvalid = await validateAllFields(form);
-
-      if (isInvalid) {
-        return;
-      }
-
-      setIsSubmitting(true);
-
-      // Submit prediction and get result
-      const result = await submitPrediction(data);
-      // Store prediction_id in localStorage for appointment scheduling
-      if (result.id) {
-        localStorage.setItem('prediction_id', result.id);
-      }
-
-      // Store result in sessionStorage for the results page
-      sessionStorage.setItem('predictionResult', JSON.stringify(result));
-
-      // Navigate to results page
-      router.push('/predict/result');
-    } catch (error) {
-      toast.error('Có lỗi xảy ra khi xử lý dự đoán. Vui lòng thử lại.');
-      setIsSubmitting(false);
+  const onFileChange = (id: string, file: File | null) => {
+    if (file) {
+      const preview = URL.createObjectURL(file);
+      form.setValue(id as any, { file, preview }, { shouldValidate: true });
+    } else {
+      form.setValue(id as any, null);
     }
   };
 
-  const renderGenderSelect = useCallback(
-    (field: { value: number; onChange: (value: number) => void }) => {
-      if (!field.value) return <></>;
-      return (
-        <FormItem className='min-h-[88px]'>
-          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-            Giới tính
-          </FormLabel>
-          <Select
-            onValueChange={value => field.onChange(parseInt(value))}
-            defaultValue={field.value?.toString()}
-            disabled={user?.gender !== null}
-          >
-            <FormControl>
-              <SelectTrigger className='rounded-[4px] bg-white'>
-                <SelectValue placeholder='Chọn giới tính' />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {genderOptions.map(option => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      );
-    },
-    []
-  );
+  // LOGIC MỚI: Xử lý tải lên hàng loạt & Tự động phân loại (Detection)
+  const handleBulkUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(e.target.files || []);
+    if (selectedFiles.length === 0) return;
+
+    if (selectedFiles.length > 4) {
+      toast.warning('Chỉ lấy 4 ảnh đầu tiên. Các ảnh thừa sẽ bị bỏ qua.');
+    }
+
+    // Các vị trí cần điền
+    const slots = ['lateral-skull', 'panorama', 'upper-jaw', 'lower-jaw'];
+    const assignedSlots = new Set<string>();
+    const unassignedFiles: File[] = [];
+
+    // Hàm phụ trợ để kiểm tra từ khóa trong tên file
+    const matchKeywords = (filename: string, keywords: string[]) => 
+      keywords.some(kw => filename.toLowerCase().includes(kw));
+
+    // Bước 1: Nhận diện thông minh (Smart Detection) dựa trên tên file
+    selectedFiles.slice(0, 4).forEach(file => {
+      const name = file.name;
+      let matched = false;
+
+      if (!assignedSlots.has('lateral-skull') && matchKeywords(name, ['lateral', 'ceph', 'so', 'nghieng', 'skull'])) {
+        onFileChange('lateral-skull', file);
+        assignedSlots.add('lateral-skull');
+        matched = true;
+      } 
+      else if (!assignedSlots.has('panorama') && matchKeywords(name, ['pano', 'toan', 'canh'])) {
+        onFileChange('panorama', file);
+        assignedSlots.add('panorama');
+        matched = true;
+      }
+      else if (!assignedSlots.has('upper-jaw') && matchKeywords(name, ['upper', 'tren', 'maxi'])) {
+        onFileChange('upper-jaw', file);
+        assignedSlots.add('upper-jaw');
+        matched = true;
+      }
+      else if (!assignedSlots.has('lower-jaw') && matchKeywords(name, ['lower', 'duoi', 'mand'])) {
+        onFileChange('lower-jaw', file);
+        assignedSlots.add('lower-jaw');
+        matched = true;
+      }
+
+      // Nếu không nhận diện được qua tên, đưa vào hàng chờ
+      if (!matched) {
+        unassignedFiles.push(file);
+      }
+    });
+
+    // Bước 2: Fill tuần tự (Fallback Order) cho các file không nhận diện được tên
+    slots.forEach(slot => {
+      if (!assignedSlots.has(slot) && unassignedFiles.length > 0) {
+        const file = unassignedFiles.shift(); // Lấy file đầu tiên trong hàng chờ
+        if (file) {
+          onFileChange(slot, file);
+          assignedSlots.add(slot);
+        }
+      }
+    });
+
+    toast.success(`Đã tự động phân loại và tải lên ${Math.min(selectedFiles.length, 4)} ảnh.`);
+
+    // Reset input để có thể chọn lại cùng file nếu cần
+    if (bulkInputRef.current) {
+      bulkInputRef.current.value = '';
+    }
+  };
+
+  const onSubmit = async (data: DentalUploadData) => {
+    setShowDashboard(true);
+  };
+
+  if (showDashboard) {
+    return <DiagnosisDashboard onBack={() => setShowDashboard(false)} uploadedImages={files} />;
+  }
 
   return (
     <>
-      <Header className='sticky top-0 left-0 z-50 w-full' />
-      <div className='min-h-screen pt-24'>
-        <div className=''>
-          <div className='mb-12 text-center'>
-            <h2 className='mb-2 text-5xl font-semibold text-gray-900'>
-              Điền biểu mẫu sau để dự đoán sức khoẻ
+      <Header className="sticky top-0 z-50 w-full" />
+      <div className="min-h-screen bg-[#F8FAFC] pt-24 pb-20">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="mb-12 text-center">
+            <h2 className="text-4xl font-bold text-slate-900 tracking-tight mb-4">
+              Phân Tích Hình Ảnh Nha Khoa AI
             </h2>
-            <p className='mx-auto max-w-3xl text-sm text-gray-600'>
-              Trò chuyện trực tiếp với trợ lý sức khỏe, nhận gợi ý chế độ ăn cá
-              nhân hoá và dự đoán nguy cơ thừa cân, béo phì Lorem Ipsum is
-              simply dummy text of the printing and typesetting industry. Lorem
-              Ipsum has been the industry&apos;s standard dummy text ever since
-              the 1500s
+            <p className="text-slate-500 max-w-2xl mx-auto">
+              Tải lên các phim X-quang và ảnh lâm sàng để hệ thống AI tiến hành chẩn đoán tự động, đo chỉ số Cephalometric và lập kế hoạch điều trị.
             </p>
           </div>
 
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className='space-y-10 bg-[#F5F4FA] pb-22.25'
-            >
-              {/* Demographics */}
-              <Card className='mx-auto w-[82.5%] border-none bg-transparent pt-13.5 shadow-none'>
-                <CardHeader className='border-b border-[#B3B8C3] px-0 pb-5.5'>
-                  <CardTitle className='font-medium'>
-                    Thông tin nhân khẩu học (Demographic Information)
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            {/* Section 1: Radiographic */}
+            <Card className="border-none shadow-sm bg-white overflow-hidden">
+              <CardHeader className="bg-slate-50/50 border-b border-slate-100">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                    <span className="w-1 h-6 bg-teal-500 rounded-full" />
+                    Phim X-Quang (Bắt buộc)
                   </CardTitle>
-                </CardHeader>
-                <CardContent className='justify-center-center flex gap-17 px-0'>
-                  <div className='w-[23%]'>
-                    <h5 className='text-xl font-medium'>Basic</h5>
-                    <p>
-                      Having an up-to-date email address attached to your
-                      account is a great step toward improve account dsecutity.
-                    </p>
-                  </div>
-                  <div className='grid flex-1 grid-cols-1 gap-6 md:grid-cols-2'>
-                    <FormField
-                      control={form.control}
-                      name='name'
-                      disabled={
-                        user?.firstName !== null && user?.lastName !== null
-                      }
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Tên người dùng
-                          </FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder='VD: Nguyễn Văn A'
-                              className='rounded-[4px] bg-white'
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => bulkInputRef.current?.click()}
+                    className="gap-2 bg-teal-50 hover:bg-teal-100 hover:text-teal-700 text-teal-600 border-teal-200 transition-colors"
+                  >
+                    <Upload size={14} /> Tải lên tất cả (Nhận diện tự động)
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 justify-items-center">
+                  <ImageUploadSlot 
+                    label="Phim Sọ Nghiêng (Cephalometric)" 
+                    value={files['lateral-skull']} 
+                    onChange={(f) => onFileChange('lateral-skull', f)}
+                  />
+                  <ImageUploadSlot 
+                    label="Phim Toàn Cảnh (Panorama)" 
+                    value={files['panorama']} 
+                    onChange={(f) => onFileChange('panorama', f)}
+                  />
+                </div>
+              </CardContent>
+            </Card>
 
-                    <FormField
-                      control={form.control}
-                      name='gender'
-                      disabled={
-                        user?.firstName !== null && user?.lastName !== null
-                      }
-                      render={({ field }) =>
-                        renderGenderSelect({
-                          value: field.value,
-                          onChange: field.onChange,
-                        })
-                      }
-                    />
+            {/* Section 2: Clinical */}
+            <Card className="border-none shadow-sm bg-white overflow-hidden">
+              <CardHeader className="bg-slate-50/50 border-b border-slate-100">
+                <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                  <span className="w-1 h-6 bg-blue-500 rounded-full" />
+                  Ảnh Lâm Sàng (Tùy chọn)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 justify-items-center">
+                  <ImageUploadSlot 
+                    label="Mặt nhai hàm trên" 
+                    value={files['upper-jaw']} 
+                    onChange={(f) => onFileChange('upper-jaw', f)}
+                  />
+                  <ImageUploadSlot 
+                    label="Mặt nhai hàm dưới" 
+                    value={files['lower-jaw']} 
+                    onChange={(f) => onFileChange('lower-jaw', f)}
+                  />
+                </div>
+              </CardContent>
+            </Card>
 
-                    <FormField
-                      control={form.control}
-                      name='age'
-                      disabled={user?.dateOfBirth !== null}
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Tuổi
-                          </FormLabel>
-                          <FormControl>
-                            <Input
-                              type='number'
-                              placeholder='VD: 20'
-                              className='rounded-[4px] bg-white'
-                              {...field}
-                              value={field.value ?? ''}
-                              onChange={e =>
-                                field.onChange(parseInt(e.target.value) || null)
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='family_history_with_overweight'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Có người thân được chẩn đoán thừa cân/béo phì?
-                          </FormLabel>
-                          <FormControl>
-                            <RadioGroup
-                              onValueChange={field.onChange}
-                              value={field.value}
-                              className='flex w-full flex-row space-y-1'
-                            >
-                              {yesNoOptions.map(option => (
-                                <FormItem
-                                  key={option.value}
-                                  className='flex h-[48px] flex-2 flex-row items-center space-y-0 space-x-3 rounded-[4px] bg-white px-3.5 py-2.5 shadow-xs'
-                                >
-                                  <FormControl>
-                                    <RadioGroupItem
-                                      value={option.value}
-                                      className='cursor-pointer'
-                                    />
-                                  </FormControl>
-                                  <FormLabel className='font-normal'>
-                                    {option.label}
-                                  </FormLabel>
-                                </FormItem>
-                              ))}
-                            </RadioGroup>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='height'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Chiều cao (m)
-                          </FormLabel>
-                          <FormControl>
-                            <Input
-                              type='number'
-                              step='0.01'
-                              className='rounded-[4px] bg-white'
-                              placeholder='VD: 1.70'
-                              value={field.value ?? ''}
-                              onChange={e =>
-                                field.onChange(parseFloat(e.target.value) || 0)
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='weight'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Cân nặng (kg)
-                          </FormLabel>
-                          <FormControl>
-                            <Input
-                              type='number'
-                              step='0.1'
-                              className='rounded-[4px] bg-white'
-                              placeholder='VD: 52'
-                              value={field.value ?? ''}
-                              onChange={e =>
-                                field.onChange(parseFloat(e.target.value) || 0)
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Eating habits */}
-              <Card className='mx-auto w-[82.5%] border-none bg-transparent pt-13.5 shadow-none'>
-                <CardHeader className='border-b border-[#B3B8C3] px-0 pb-5.5'>
-                  <CardTitle className='font-medium'>
-                    Thói quen ăn uống
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className='justify-center-center flex gap-17 px-0'>
-                  <div className='w-[23%]'>
-                    <h5 className='text-xl font-medium'>Basic</h5>
-                    <p>
-                      Having an up-to-date email address attached to your
-                      account is a great step toward improve account dsecutity.
-                    </p>
-                  </div>
-                  <div className='grid flex-1 grid-cols-1 gap-6 md:grid-cols-2'>
-                    <FormField
-                      control={form.control}
-                      name='FAVC'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Bạn có thường xuyên ăn thức ăn nhiều calo không?
-                          </FormLabel>
-                          <FormControl>
-                            <RadioGroup
-                              onValueChange={field.onChange}
-                              value={field.value}
-                              className='flex w-full flex-row space-y-1'
-                            >
-                              {yesNoOptions.map(option => (
-                                <FormItem
-                                  key={option.value}
-                                  className='flex h-[48px] flex-2 flex-row items-center space-y-0 space-x-3 rounded-[4px] bg-white px-3.5 py-2.5 shadow-xs'
-                                >
-                                  <FormControl>
-                                    <RadioGroupItem
-                                      value={option.value}
-                                      className='cursor-pointer'
-                                    />
-                                  </FormControl>
-                                  <FormLabel className='font-normal'>
-                                    {option.label}
-                                  </FormLabel>
-                                </FormItem>
-                              ))}
-                            </RadioGroup>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='FCVC'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Có thường xuyên ăn rau củ không?
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn tần suất' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {vegetableOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='CH2O'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Uống bao nhiêu nước mỗi ngày?
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn lượng nước' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {waterIntakeOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='NCP'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Số bữa ăn chính mỗi ngày
-                          </FormLabel>
-                          <FormControl>
-                            <Input
-                              type='number'
-                              className='rounded-[4px] bg-white'
-                              placeholder='3'
-                              value={field.value ?? ''}
-                              onChange={e =>
-                                field.onChange(parseInt(e.target.value) || 0)
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='CAEC'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Có ăn vặt xen giữa các bữa chính không?
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn tần suất' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {snackOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Activity habits */}
-              <Card className='mx-auto w-[82.5%] border-none bg-transparent pt-13.5 shadow-none'>
-                <CardHeader className='border-b border-[#B3B8C3] px-0 pb-5.5'>
-                  <CardTitle className='font-semibold'>
-                    Thói quen vận động và sinh hoạt
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className='justify-center-center flex gap-17 px-0'>
-                  <div className='w-[23%]'>
-                    <h5 className='text-xl font-medium'>Basic</h5>
-                    <p>
-                      Having an up-to-date email address attached to your
-                      account is a great step toward improve account dsecutity.
-                    </p>
-                  </div>
-                  <div className='grid flex-1 grid-cols-1 gap-6 md:grid-cols-2'>
-                    <FormField
-                      control={form.control}
-                      name='FAF'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Có thường xuyên tập thể dục không?
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn mức độ' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {physicalActivityOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='TUE'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Mức độ sử dụng thiết bị điện tử hằng ngày
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn mức độ' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {screenTimeOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='MTRANS'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='text-xs font-medium text-[#6A7282]'>
-                            Phương tiện di chuyển thường dùng
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn phương tiện' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {transportationOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Other habits */}
-              <Card className='mx-auto w-[82.5%] border-none bg-transparent pt-13.5 shadow-none'>
-                <CardHeader className='border-b border-[#B3B8C3] px-0 pb-5.5'>
-                  <CardTitle className='font-medium'>Thói quen khác</CardTitle>
-                </CardHeader>
-                <CardContent className='justify-center-center flex gap-17 px-0'>
-                  <div className='w-[23%]'>
-                    <h5 className='text-xl font-medium'>Basic</h5>
-                    <p>
-                      Having an up-to-date email address attached to your
-                      account is a great step toward improve account dsecutity.
-                    </p>
-                  </div>
-                  <div className='grid flex-1 grid-cols-1 items-start gap-6 md:grid-cols-2'>
-                    <FormField
-                      control={form.control}
-                      name='SMOKE'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='h-fit text-xs font-medium text-[#6A7282]'>
-                            Bạn có hút thuốc không?
-                          </FormLabel>
-                          <FormControl>
-                            <RadioGroup
-                              onValueChange={field.onChange}
-                              value={field.value}
-                              className='flex w-full flex-row space-y-1'
-                            >
-                              {yesNoOptions.map(option => (
-                                <FormItem
-                                  key={option.value}
-                                  className='flex h-[48px] flex-2 flex-row items-center space-y-0 space-x-3 rounded-[4px] bg-white px-3.5 py-3 shadow-xs'
-                                >
-                                  <FormControl>
-                                    <RadioGroupItem
-                                      value={option.value}
-                                      className='cursor-pointer'
-                                    />
-                                  </FormControl>
-                                  <FormLabel className='leading-5 font-normal'>
-                                    {option.label}
-                                  </FormLabel>
-                                </FormItem>
-                              ))}
-                            </RadioGroup>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name='CALC'
-                      render={({ field }) => (
-                        <FormItem className='min-h-[88px]'>
-                          <FormLabel className='h-fit text-xs font-medium text-[#6A7282]'>
-                            Bạn có thường xuyên sử dụng thức uống có cồn không?
-                          </FormLabel>
-                          <Select
-                            onValueChange={value =>
-                              field.onChange(parseInt(value))
-                            }
-                            defaultValue={field.value?.toString()}
-                          >
-                            <FormControl>
-                              <SelectTrigger className='rounded-[4px] bg-white'>
-                                <SelectValue placeholder='Chọn mức độ' />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {alcoholOptions.map(option => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <div className='mx-auto flex w-[82.5%] items-end justify-end gap-5'>
-                <div className='h-px w-full bg-[#B3B8C3]' />
-                <Button
-                  type='submit'
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    onSubmit(form.getValues());
-                  }}
-                  className='w-full rounded-none bg-black px-17 py-3.25 text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 md:w-auto'
-                >
-                  {isSubmitting ? 'Đang xử lý...' : 'Dự đoán'}
-                </Button>
-              </div>
-            </form>
-          </Form>
+            <div className="flex justify-center pt-6">
+              <Button 
+                type="submit" 
+                size="lg"
+                disabled={!form.formState.isValid || isProcessing}
+                className="px-12 py-6 text-lg rounded-full bg-teal-600 hover:bg-teal-700 shadow-xl shadow-teal-100 transition-all gap-3"
+              >
+                {isProcessing ? 'Đang xử lý...' : <><Sparkles size={20} /> Bắt đầu chẩn đoán ngay</>}
+              </Button>
+            </div>
+            
+            {/* THAY ĐỔI INPUT ẨN */}
+            <input 
+              type="file" 
+              multiple 
+              accept="image/*"
+              className="hidden" 
+              ref={bulkInputRef} 
+              onChange={handleBulkUpload}
+            />
+          </form>
         </div>
       </div>
       <Footer />
-      <LoadingOverlay isVisible={isSubmitting} />
+      <LoadingOverlay isVisible={isProcessing} />
     </>
   );
 };
 
-const LoadingFallback = () => (
-  <>
-    <Header className='sticky top-0 left-0 z-50 w-full' />
-    <div className='flex min-h-screen items-center justify-center pt-24'>
-      <div className='animate-pulse text-gray-500'>Đang tải...</div>
-    </div>
-    <Footer />
-  </>
-);
+// Component con cho Slot Upload
+const ImageUploadSlot = ({ label, value, onChange }: { label: string, value: any, onChange: (f: File | null) => void }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
 
-const PredictPageContent = () => {
   return (
-    <Suspense fallback={<LoadingFallback />}>
-      <ProtectedRoute>
-        <PredictPage />
-      </ProtectedRoute>
-    </Suspense>
+    <div className="group w-full max-w-[280px]">
+      <p className="text-sm font-medium text-slate-600 mb-3 text-center">{label}</p>
+      <div 
+        onClick={() => inputRef.current?.click()}
+        className={`relative aspect-[4/3] rounded-2xl border-2 border-dashed transition-all cursor-pointer flex flex-col items-center justify-center overflow-hidden
+          ${value 
+            ? 'border-teal-500 bg-teal-50/30' 
+            : 'border-slate-200 bg-slate-50 hover:border-teal-400 hover:bg-white'}`}
+      >
+        {value ? (
+          <>
+            <img src={value.preview} className="w-full h-full object-cover" alt="Preview" />
+            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+              <Button variant="secondary" size="sm" className="rounded-full pointer-events-none">Thay đổi</Button>
+            </div>
+            <div className="absolute top-2 right-2 bg-teal-500 text-white rounded-full p-1">
+              <CheckCircle2 size={16} />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="p-4 rounded-full bg-white shadow-sm mb-3 text-slate-400 group-hover:text-teal-500 group-hover:scale-110 transition-all">
+              <Upload size={24} />
+            </div>
+            <span className="text-xs font-medium text-slate-400">Click để tải ảnh</span>
+          </>
+        )}
+      </div>
+      <input 
+        type="file" 
+        accept="image/*"
+        className="hidden" 
+        ref={inputRef} 
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          onChange(f || null);
+          // Reset value để có thể chọn lại ảnh cũ
+          if (e.target) e.target.value = '';
+        }} 
+      />
+    </div>
   );
 };
 
-export default PredictPageContent;
+export default function Page() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <UploadPage />
+    </Suspense>
+  );
+}

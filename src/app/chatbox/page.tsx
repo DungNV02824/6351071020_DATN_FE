@@ -2,103 +2,220 @@
 
 import ChatMessageComponent from '@/components/chat/ChatMessage';
 import HeaderVertical from '@/components/layout/HeaderVertical';
-import { ProtectedRoute } from '@/components/shared/ProtectedRoute';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { useConversation } from '@/contexts/conversation';
-import { useChat } from '@/hooks/useChat';
-import { useQAChat } from '@/hooks/useQAChat';
 import { cn } from '@/lib/utils';
-import {
-  ChatMessage,
-  DIET_RECOMMENDATION_FLOW,
-  OBESITY_PREDICTION_FLOW,
-} from '@/types/chat';
-import { LoaderIcon, MoreVertical, Send, X } from 'lucide-react';
+import { ChatMessage } from '@/types/chat';
+import { LoaderIcon, MoreVertical, Send, X, User, Phone, Mail, MapPin } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
+// --- CONFIG TỪ CODE LOGIC ---
+const API_URL = "https://api.omewa.vn";
+const WS_URL = "wss://api.omewa.vn/ws";
+const API_KEY = "keynhakhoa";
+const STORAGE_KEY = "chat_user_info";
+const CONVO_ID_KEY = "chat_conversation_id";
+
+type UserInfo = {
+  name: string;
+  email: string;
+  address: string;
+  phone: string;
+};
+
 function ChatboxContent() {
-  const [message, setMessage] = useState('');
+  // --- STATE LOGIC ---
+  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+  const [formData, setFormData] = useState<UserInfo>({ name: "", email: "", address: "", phone: "" });
+  const [realConversationId, setRealConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messageInput, setMessageInput] = useState('');
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const [isHeaderOpen, setIsHeaderOpen] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
-  // Guided chat hook (for obesity prediction and diet recommendation)
-  const { session, isWaitingForResponse: isGuidedWaiting } = useChat();
-
-  // AI Q&A chat hook
-  const {
-    messages: qaMessages,
-    isWaitingForResponse: isQAWaiting,
-    isInitializing,
-    error: qaError,
-    askQuestion,
-    editMessage,
-    isStreaming,
-    streamingContent,
-    streamingMessageId,
-  } = useQAChat();
-
-  // Conversation context
-  const { currentConversation, switchConversation } = useConversation();
-
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const chatContainerRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const socketRef = useRef<WebSocket | null>(null);
   const userScrolledUpRef = useRef(false);
 
-  // Detect if user scrolled up manually
+  // --- INITIAL LOAD ---
   useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (!container) return;
-
-    const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      const isAtBottom = scrollHeight - scrollTop - clientHeight < 100;
-      userScrolledUpRef.current = !isAtBottom;
-    };
-
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
+    const savedInfo = localStorage.getItem(STORAGE_KEY);
+    const savedConvoId = localStorage.getItem(CONVO_ID_KEY);
+    if (savedInfo) {
+      const parsed = JSON.parse(savedInfo);
+      setUserInfo(parsed);
+      setFormData(parsed);
+    }
+    if (savedConvoId) setRealConversationId(savedConvoId);
+    
+    setMessages([{
+      id: 'welcome',
+      role: 'assistant',
+      content: 'Xin chào! Tôi có thể giúp gì cho bạn hôm nay? 👋',
+      timestamp: new Date()
+    }]);
   }, []);
 
-  // Auto-scroll to bottom when streaming content updates (only if user at bottom)
+  // --- WEBSOCKET CONNECTION (STAFF REPLIES) ---
   useEffect(() => {
-    if (isStreaming && !userScrolledUpRef.current) {
+    if (!realConversationId) return;
+
+    const wsUrl = `${WS_URL}/staff-messages/${realConversationId}?api_key=${API_KEY}`;
+    const ws = new WebSocket(wsUrl);
+    socketRef.current = ws;
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (!data.is_staff_reply) return;
+
+        setMessages((prev) => {
+          const isDuplicate = prev.some((m) => m.id === data.id);
+          if (isDuplicate) return prev;
+
+          return [
+            ...prev,
+            {
+              id: data.id || Date.now().toString(),
+              role: 'assistant',
+              content: data.content,
+              timestamp: new Date(),
+              staffName: data.staff_name // Truyền tên nhân viên vào component
+            },
+          ];
+        });
+      } catch (err) {
+        console.error("Lỗi WebSocket:", err);
+      }
+    };
+
+    return () => ws.close();
+  }, [realConversationId]);
+
+  // --- AUTO SCROLL ---
+  useEffect(() => {
+    if (!userScrolledUpRef.current) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [streamingContent, isStreaming]);
+  }, [messages, isStreaming]);
 
-  // Auto scroll to bottom when new finalized messages arrive
-  useEffect(() => {
-    if (!isStreaming && qaMessages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // --- HANDLERS ---
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name.trim() || !formData.phone.trim()) {
+      setError("Vui lòng nhập Họ tên và Số điện thoại");
+      return;
     }
-  }, [qaMessages.length, isStreaming]);
-
-  // Auto scroll for guided chat messages
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session?.messages]);
-
-  const handleHealthOptionClick = () => {
-    // Focus on the chat input
-    chatInputRef.current?.focus();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
+    setUserInfo(formData);
+    setError(null);
   };
 
-  const handleSuggestionClick = (suggestion: string) => {
-    setMessage(suggestion);
+  const handleLogout = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(CONVO_ID_KEY);
+    setUserInfo(null);
+    setRealConversationId(null);
+    setMessages([{ id: '1', role: 'assistant', content: "Xin chào 👋", timestamp: new Date() }]);
   };
 
   const handleSendMessage = async () => {
-    if (!message.trim() || isQAWaiting || isStreaming) return;
+    if (!messageInput.trim() || isStreaming || !userInfo) return;
 
-    const questionToSend = message.trim();
-    // Clear input IMMEDIATELY before API call
-    setMessage('');
-    await askQuestion(questionToSend);
-  };
+    const userText = messageInput.trim();
+    setMessageInput('');
+    setError(null);
 
-  const handleEditMessage = async (messageId: string, newContent: string) => {
-    await editMessage(messageId, newContent);
+    const userMsg: ChatMessage = {
+      id: Date.now().toString(),
+      role: 'user',
+      content: userText,
+      timestamp: new Date()
+    };
+
+    const botMsgId = (Date.now() + 1).toString();
+    setMessages(prev => [...prev, userMsg, {
+      id: botMsgId,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date()
+    }]);
+
+    setIsStreaming(true);
+    let fullBotContent = "";
+
+    try {
+      const response = await fetch(`${API_URL}/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": API_KEY,
+        },
+        body: JSON.stringify({
+          message: userText,
+          anonymous_id: userInfo.phone,
+          ...userInfo
+        }),
+      });
+
+      // Capture Conversation ID from Header
+      const headerConvoId = response.headers.get("x-conversation-id") || response.headers.get("X-Conversation-Id");
+      if (headerConvoId && !realConversationId) {
+        setRealConversationId(headerConvoId);
+        localStorage.setItem(CONVO_ID_KEY, headerConvoId);
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) throw new Error("Không thể đọc stream");
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split("\n");
+
+        for (let line of lines) {
+          const cleanLine = line.replace(/^data:\s*/, "").trim();
+          if (!cleanLine) continue;
+
+          try {
+            const json = JSON.parse(cleanLine);
+            
+            // Capture ID from JSON if header failed
+            if (json.conversation_id && !realConversationId) {
+              setRealConversationId(String(json.conversation_id));
+              localStorage.setItem(CONVO_ID_KEY, String(json.conversation_id));
+            }
+
+            if (json.token || json.answer || json.full_response) {
+              const newToken = json.token || json.answer || json.full_response;
+              if (json.token) fullBotContent += newToken;
+              else fullBotContent = newToken;
+
+              setMessages(prev => prev.map(m => 
+                m.id === botMsgId ? { ...m, content: fullBotContent } : m
+              ));
+            }
+          } catch (e) {
+            // Chunk không hoàn chỉnh, bỏ qua
+          }
+        }
+      }
+    } catch (err) {
+      setError("Có lỗi xảy ra khi kết nối máy chủ.");
+      setMessages(prev => prev.map(m => 
+        m.id === botMsgId ? { ...m, content: "❌ Lỗi kết nối máy chủ." } : m
+      ));
+    } finally {
+      setIsStreaming(false);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -108,39 +225,7 @@ function ChatboxContent() {
     }
   };
 
-  const handleNewChat = async () => {
-    // Create a new conversation if we're in AI chat mode
-    switchConversation(null);
-  };
-
-  // Get current step for quick responses
-  const getCurrentStepChoices = () => {
-    if (!session) return null;
-    const currentFlow =
-      session.healthOption === 'obesity-prediction'
-        ? OBESITY_PREDICTION_FLOW
-        : DIET_RECOMMENDATION_FLOW;
-    const currentStep = currentFlow[session.currentStep];
-    return currentStep.responseType === 'choice' ? currentStep.choices : null;
-  };
-
-  const currentChoices = getCurrentStepChoices();
-
-  // Create temporary streaming message for display
-  const streamingMessage: ChatMessage | null = isStreaming
-    ? {
-        id: streamingMessageId || 'streaming-temp',
-        role: 'assistant' as const,
-        content: streamingContent,
-        timestamp: new Date(),
-      }
-    : null;
-
-  // Combine finalized messages with streaming message
-  const displayMessages = streamingMessage
-    ? [...qaMessages, streamingMessage]
-    : qaMessages;
-
+  // --- RENDER ---
   return (
     <div className='flex h-screen w-full bg-[#fcfcfc]'>
       <HeaderVertical
@@ -149,181 +234,112 @@ function ChatboxContent() {
         setIsOpen={setIsHeaderOpen}
       />
 
-      <div
-        className={`flex h-screen flex-1 flex-col pl-10 transition-all duration-300 ${isHeaderOpen ? 'w-[calc(100%-320px)]' : 'w-[calc(100%-86px)]'}`}
-      >
-        {isInitializing || isGuidedWaiting ? (
-          <div className='flex h-full items-center justify-center'>
-            <LoaderIcon className={cn('text-primary size-4 animate-spin')} />
-          </div>
-        ) : !session && !currentConversation ? (
-          // Welcome screen with health options
-          <div className='mx-auto flex max-w-[800px] flex-1 flex-col items-center justify-center gap-8 text-center'>
-            <div className='flex flex-col items-center justify-center gap-2'>
-              <h1 className='bg-linear-to-r from-black via-cyan-500 to-emerald-400 bg-clip-text text-[42.4px] leading-tight font-semibold text-transparent lg:text-[36px]'>
-                Xin chào, <br />
-                Tôi có thể giúp gì cho bạn?
+      <div className={cn(
+        "flex h-screen flex-1 flex-col pl-10 transition-all duration-300",
+        isHeaderOpen ? 'w-[calc(100%-320px)]' : 'w-[calc(100%-86px)]'
+      )}>
+        
+        {!userInfo ? (
+          // LOGIN FORM UI (Dựa trên FE mẫu 1)
+          <div className='mx-auto flex max-w-[500px] flex-1 flex-col items-center justify-center gap-8'>
+            <div className='text-center'>
+              <h1 className='bg-linear-to-r from-black via-cyan-500 to-emerald-400 bg-clip-text text-[32px] font-semibold text-transparent'>
+                Bắt đầu trải nghiệm AI Health
               </h1>
-              <p className='mx-auto w-[80%] max-w-[600px] text-sm leading-relaxed text-gray-600'>
-                Trò chuyện trực tiếp với trợ lý sức khỏe, nhận gợi ý chế độ ăn
-                cá nhân hóa và dự đoán nguy cơ thừa cân, béo phì
-              </p>
+              <p className='mt-2 text-gray-500 text-sm'>Vui lòng để lại thông tin để chúng tôi hỗ trợ bạn tốt nhất</p>
             </div>
 
-            <div className='flex w-full flex-wrap justify-center gap-4 lg:gap-5'>
-              <div
-                className='flex h-max w-fit cursor-pointer flex-col items-center gap-8 rounded border border-gray-600 bg-white/25 px-4 py-2 backdrop-blur-lg transition-all duration-300 lg:min-w-[180px]'
-                onClick={handleHealthOptionClick}
-              >
-                <div className='text-left'>
-                  <h3 className='m-0 text-xs leading-6 font-semibold text-[#1e1e1e]'>
-                    Chat ngay với AI
-                  </h3>
-                </div>
-              </div>
-            </div>
+            <form onSubmit={handleFormSubmit} className='w-full space-y-4 rounded-2xl border border-gray-100 bg-white p-8 shadow-xl shadow-gray-100/50'>
+               <div className="space-y-2">
+                  <label className="text-xs font-semibold text-gray-600 flex items-center gap-2">
+                    <User size={14}/> HỌ VÀ TÊN *
+                  </label>
+                  <input 
+                    className="w-full rounded-lg border border-gray-200 px-4 py-2.5 outline-none focus:border-primary/50"
+                    placeholder="Ví dụ: Nguyễn Văn A"
+                    value={formData.name}
+                    onChange={e => setFormData({...formData, name: e.target.value})}
+                  />
+               </div>
+               <div className="space-y-2">
+                  <label className="text-xs font-semibold text-gray-600 flex items-center gap-2">
+                    <Phone size={14}/> SỐ ĐIỆN THOẠI *
+                  </label>
+                  <input 
+                    className="w-full rounded-lg border border-gray-200 px-4 py-2.5 outline-none focus:border-primary/50"
+                    placeholder="09xxx..."
+                    value={formData.phone}
+                    onChange={e => setFormData({...formData, phone: e.target.value})}
+                  />
+               </div>
+               {error && <p className="text-xs text-red-500">{error}</p>}
+               <Button type="submit" className="w-full bg-[#4fd1c7] hover:bg-[#3bc4ba] py-6 text-white text-base rounded-xl transition-all">
+                  Bắt đầu Chat →
+               </Button>
+            </form>
           </div>
-        ) : currentConversation ? (
-          // AI Chat mode
-          <div
-            className='mx-auto flex h-full w-full flex-1 flex-col overflow-y-auto'
-            ref={chatContainerRef}
-          >
-            <div className='sticky top-0 z-10 mb-6 flex items-center justify-between border-b border-[#e5e5e5] bg-[#fcfcfc] px-0 py-6'>
+        ) : (
+          // CHAT INTERFACE
+          <div className='mx-auto flex h-full w-full flex-1 flex-col overflow-hidden'>
+            {/* Header chat */}
+            <div className='sticky top-0 z-10 flex items-center justify-between border-b border-[#e5e5e5] bg-[#fcfcfc] px-0 py-6'>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-gray-700">Đang trò chuyện: {userInfo.name}</span>
+                <span className="text-[10px] text-gray-400">ID: {realConversationId || 'Đang khởi tạo...'}</span>
+              </div>
               <Button
                 variant='outline'
-                className='hover:svg:rotate-45 hover:svg:transition-transform hover:svg:duration-300 flex cursor-pointer items-center gap-2 rounded-[12px] border border-[rgba(79,209,199,0.3)] bg-[rgba(79,209,199,0.1)] px-5 py-2.5 text-sm font-medium text-[#2c7a7b] backdrop-blur-lg transition-all duration-300 hover:-translate-y-px hover:border-[rgba(79,209,199,0.4)] hover:bg-[rgba(79,209,199,0.2)]'
-                onClick={handleNewChat}
+                className='flex items-center gap-2 rounded-[12px] border border-red-100 bg-red-50/50 px-5 py-2 text-sm font-medium text-red-600 hover:bg-red-50'
+                onClick={handleLogout}
               >
-                <X className='h-5 w-5' />
-                Đóng chat
+                <X className='h-4 w-4' />
+                Kết thúc phiên
               </Button>
             </div>
 
+            {/* Messages Area */}
             <div
-              className='mx-auto mb-4 w-full max-w-[min(90%,1280px)] flex-1 px-0 py-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-[3px] [&::-webkit-scrollbar-thumb]:bg-[rgba(79,209,199,0.3)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgba(79,209,199,0.5)] [&::-webkit-scrollbar-track]:bg-transparent'
+              className='flex-1 overflow-y-auto py-4 px-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-[3px] [&::-webkit-scrollbar-thumb]:bg-[rgba(79,209,199,0.3)]'
               ref={messagesContainerRef}
             >
-              {displayMessages.length === 0 && !isQAWaiting && !isStreaming ? (
-                <div className='flex h-full flex-col items-center justify-center gap-8 p-8 text-center'>
-                  <p className='m-0 text-lg text-[#666]'>
-                    Bạn có thể hỏi tôi bất kỳ câu hỏi nào về sức khỏe!
-                  </p>
-                  <div className='flex w-full max-w-[400px] flex-col gap-3'>
-                    <Button
-                      variant='outline'
-                      className='cursor-pointer rounded-[8px] border border-[#e5e5e5] bg-white/25 px-5 py-3.5 text-left text-sm text-[#1e1e1e] backdrop-blur-lg transition-all duration-300 hover:translate-y-[-2px] hover:border-[rgba(79,209,199,0.3)] hover:bg-[rgba(79,209,199,0.1)]'
-                      onClick={() =>
-                        handleSuggestionClick(
-                          'Dự đoán khả năng thừa cân, béo phì'
-                        )
-                      }
-                    >
-                      Dự đoán khả năng thừa cân, béo phì
-                    </Button>
-                    <Button
-                      variant='outline'
-                      className='cursor-pointer rounded-[8px] border border-[#e5e5e5] bg-white/25 px-5 py-3.5 text-left text-sm text-[#1e1e1e] backdrop-blur-lg transition-all duration-300 hover:translate-y-[-2px] hover:border-[rgba(79,209,199,0.3)] hover:bg-[rgba(79,209,199,0.1)]'
-                      onClick={() =>
-                        handleSuggestionClick('Gợi ý chế độ ăn cá nhân hóa')
-                      }
-                    >
-                      Gợi ý chế độ ăn cá nhân hóa
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                displayMessages.map((msg, index) => {
-                  const isStreamingMsg =
-                    isStreaming && index === displayMessages.length - 1;
-                  return (
-                    <ChatMessageComponent
-                      key={msg.id}
-                      message={msg}
-                      onEdit={
-                        msg.role === 'user' ? handleEditMessage : undefined
-                      }
-                      isStreamingMessage={isStreamingMsg}
-                    />
-                  );
-                })
-              )}
-
-              {isQAWaiting && !isStreaming && (
+              {messages.map((msg) => (
                 <ChatMessageComponent
-                  message={{
-                    id: 'loading',
-                    role: 'assistant',
-                    content: '',
-                    timestamp: new Date(),
-                    isLoading: true,
-                  }}
+                  key={msg.id}
+                  message={msg}
+                  // Logic hiển thị staff name nếu có
+                  isStreamingMessage={isStreaming && msg.id === messages[messages.length-1].id}
                 />
-              )}
+              ))}
               <div ref={messagesEndRef} />
             </div>
-          </div>
-        ) : null}
 
-        {/* Chat input - show for AI chat or active guided session (without quick responses) */}
-        {(currentConversation || !currentChoices) && (
-          <div className='border-t border-[#e5e5e5] bg-[#fcfcfc] px-0 py-5'>
-            <div className='relative mx-auto flex max-w-[800px] items-end gap-3 rounded-[12px] border border-[#e5e5e5] bg-white px-5 py-4'>
-              <Textarea
-                ref={chatInputRef}
-                className={cn(
-                  'max-h-[120px] min-h-6 flex-1 resize-none border-none bg-transparent text-base leading-6 text-[#1e1e1e] shadow-none outline-none placeholder:text-[#999] focus:border-none focus:ring-0 focus:outline-none focus-visible:ring-0'
-                )}
-                placeholder={
-                  isStreaming
-                    ? 'Đang nhận phản hồi...'
-                    : currentConversation
-                      ? 'Nhập câu hỏi của bạn...'
-                      : session?.healthOption === 'obesity-prediction'
-                        ? 'Nhập câu trả lời của bạn...'
-                        : 'Nhập thông tin của bạn...'
-                }
-                value={message}
-                onChange={e => setMessage(e.target.value)}
-                onKeyDown={handleKeyDown}
-                rows={1}
-                disabled={isQAWaiting || isStreaming}
-                maxLength={1000}
-              />
-              <div className='flex shrink-0 items-center gap-3'>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  className='flex h-8 w-8 cursor-pointer items-center justify-center rounded-[6px] border-none bg-transparent p-0 text-[#999] transition-all duration-200 hover:bg-[rgba(79,209,199,0.1)] hover:text-[#2c7a7b] disabled:cursor-not-allowed disabled:opacity-50'
-                  title='Đính kèm tài liệu'
-                  disabled={isQAWaiting || isStreaming}
-                >
-                  <MoreVertical className='h-5 w-5' />
-                </Button>
-                <span
-                  className={`text-xs text-[#999] ${message.length > 1000 ? 'font-medium text-[#ef4444]' : ''}`}
-                >
-                  {message.length}/1000
-                </span>
-                <Button
-                  className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-[8px] border-none bg-[#4fd1c7] text-white transition-all duration-200 hover:-translate-y-px hover:bg-[#3bc4ba] disabled:cursor-not-allowed disabled:bg-[#e5e5e5] disabled:text-[#999]'
-                  onClick={handleSendMessage}
-                  disabled={
-                    !message.trim() ||
-                    isQAWaiting ||
-                    isStreaming ||
-                    message.length > 1000
-                  }
-                >
-                  {isStreaming ? 'Đang xử lý...' : <Send className='h-5 w-5' />}
-                </Button>
+            {/* Input Area */}
+            <div className='border-t border-[#e5e5e5] bg-[#fcfcfc] px-0 py-5'>
+              <div className='relative mx-auto flex max-w-[800px] items-end gap-3 rounded-[12px] border border-[#e5e5e5] bg-white px-5 py-4 shadow-sm'>
+                <Textarea
+                  ref={chatInputRef}
+                  className='max-h-[120px] min-h-6 flex-1 resize-none border-none bg-transparent text-base leading-6 shadow-none outline-none focus-visible:ring-0'
+                  placeholder={isStreaming ? 'Đang phản hồi...' : 'Nhập câu hỏi của bạn...'}
+                  value={messageInput}
+                  onChange={e => setMessageInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  disabled={isStreaming}
+                  rows={1}
+                />
+                <div className='flex shrink-0 items-center gap-3'>
+                  <span className={`text-xs text-[#999] ${messageInput.length > 1000 ? 'text-red-500' : ''}`}>
+                    {messageInput.length}/1000
+                  </span>
+                  <Button
+                    className='flex h-10 w-10 items-center justify-center rounded-[8px] border-none bg-[#4fd1c7] text-white hover:bg-[#3bc4ba] disabled:bg-gray-200'
+                    onClick={handleSendMessage}
+                    disabled={!messageInput.trim() || isStreaming}
+                  >
+                    {isStreaming ? <LoaderIcon className="animate-spin" /> : <Send className='h-5 w-5' />}
+                  </Button>
+                </div>
               </div>
             </div>
-            {qaError && currentConversation && (
-              <div className='mt-2 rounded-[8px] border border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.1)] px-4 py-3 text-center text-sm text-[#dc2626]'>
-                {qaError}
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -332,9 +348,5 @@ function ChatboxContent() {
 }
 
 export default function ChatboxPage() {
-  return (
-    <ProtectedRoute>
-      <ChatboxContent />
-    </ProtectedRoute>
-  );
+  return <ChatboxContent />;
 }

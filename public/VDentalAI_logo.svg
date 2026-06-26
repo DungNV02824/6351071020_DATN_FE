@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 60" width="280" height="60">
+  <!-- Checkmark/Heart icon (teal gradient) matching VHealth style -->
+  <defs>
+    <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00E5B0;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#00C4A0;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="checkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1DE9B6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#00BFA5;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Leaf / tick shape (two parts like the original) -->
+  <!-- Left dark teal leaf -->
+  <path d="M10 38 Q10 18 24 14 Q18 28 26 38 Z" fill="#00897B" opacity="0.85"/>
+  <!-- Right bright teal checkmark swoosh -->
+  <path d="M14 38 Q20 20 36 10 Q30 26 24 38 Z" fill="url(#checkGrad)"/>
+  <!-- Bright highlight curve -->
+  <path d="M24 14 Q34 8 38 16 Q32 20 26 38 Q30 26 24 14 Z" fill="#1DE9B6"/>
+
+  <!-- "V" bold dark -->
+  <text x="46" y="42" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="30" fill="#1A1A2E">V</text>
+
+  <!-- "Dental" with "D" teal, rest dark -->
+  <text x="66" y="42" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="30" fill="#00BFA5">D</text>
+  <text x="83" y="42" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="30" fill="#1A1A2E">ental</text>
+
+  <!-- " AI" lighter weight -->
+  <text x="178" y="42" font-family="'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="28" fill="#1A1A2E"> AI</text>
+</svg>

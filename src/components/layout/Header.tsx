@@ -56,9 +56,9 @@ const Header = ({ className }: HeaderProps) => {
         <Link href='/'>
           <div className='flex items-center justify-center no-underline'>
             <Image
-              src='/Healthcare_logo.svg'
+              src='/VDentalAI_logo.svg'
               alt='logo'
-              width={100}
+              width={280}
               height={100}
               className='h-auto w-[140px] md:w-[100px]'
             />
@@ -80,7 +80,7 @@ const Header = ({ className }: HeaderProps) => {
               isActive('/predict') && 'font-semibold'
             )}
           >
-            <Link href='/predict'>Dự đoán sức khỏe</Link>
+            <Link href='/predict'>Chẩn đoán hình ảnh</Link>
           </div>
           <div
             className={cn(
@@ -88,7 +88,7 @@ const Header = ({ className }: HeaderProps) => {
               isActive('/chatbox') && 'font-semibold'
             )}
           >
-            <Link href='/chatbox'>Trợ lý sức khỏe</Link>
+            <Link href='/chatbox'>Tư vấn AI.</Link>
           </div>
           {isAuthenticated && user ? (
             <div className='flex items-center justify-center'>

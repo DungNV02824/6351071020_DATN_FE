@@ -29,17 +29,12 @@ const InformationSection = () => {
 
       <div className='mx-auto flex max-w-[65%] flex-col gap-2'>
         <h2 className='text-4xl leading-tight font-semibold md:text-4xl'>
-          Sống Khỏe Mỗi Ngày
+          Công Nghệ AI Cho Nụ Cười Hoàn Hảo
         </h2>
         <p className='text-sm leading-relaxed'>
-          Nền tảng sử dụng thuật toán học máy đã thẩm định nội bộ, hiệu năng đo
-          bằng AUC/F1 (≥ ghi số thực tế của bạn) và được đối chiếu bởi đội ngũ
-          chuyên môn. Chúng tôi khuyến cáo người dùng kiểm tra định kỳ các chỉ
-          số BMI, vòng eo, huyết áp và thói quen ăn–tập để giảm rủi ro thừa
-          cân/béo phì và bệnh chuyển hóa. Dữ liệu được ẩn danh & mã hóa theo
-          tiêu chuẩn ngành. <br />
+          Hệ thống sử dụng thuật toán trí tuệ nhân tạo đã được kiểm chứng chuyên môn, giúp nhận diện chính xác các vấn đề nha khoa với chỉ số tin cậy cao . Chúng tôi hỗ trợ bạn theo dõi sức khỏe răng miệng chủ động thông qua việc phân tích phim chụp và tư vấn tự động, giúp giảm thiểu rủi ro biến chứng và tối ưu hóa chi phí điều trị. Toàn bộ thông tin cá nhân và hình ảnh X-quang được bảo mật và mã hóa hoàn toàn theo tiêu chuẩn ngành. <br />
           <span className='mt-2 block text-[15px] text-gray-600 italic'>
-            * Tham khảo bác sĩ khi có bất kỳ dấu hiệu bất thường.
+            * Kết quả chẩn đoán cần được đối chiếu bởi bác sĩ chuyên khoa trước khi tiến hành điều trị.
           </span>
         </p>
       </div>
